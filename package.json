@@ -18,24 +18,24 @@
       "#lib/*": "./src/lib/*"
    },
    "dependencies": {
-      "@tauri-apps/api": "^2.12.4",
-      "@tauri-apps/plugin-dialog": "^2.8.4",
-      "@tauri-apps/plugin-fs": "^2.7.1",
-      "@tauri-apps/plugin-opener": "^2.7.2",
-      "@tauri-apps/plugin-window-state": "^2.5.0",
-      "mediabunny": "^1.65.0"
+      "@tauri-apps/api": "^2.13.0",
+      "@tauri-apps/plugin-dialog": "^2.9.0",
+      "@tauri-apps/plugin-fs": "^2.8.0",
+      "@tauri-apps/plugin-opener": "^2.7.3",
+      "@tauri-apps/plugin-window-state": "^2.5.1",
+      "mediabunny": "^1.66.7"
    },
    "devDependencies": {
       "@sveltejs/adapter-static": "^4.0.1",
-      "@sveltejs/kit": "^3.1.1",
-      "@sveltejs/vite-plugin-svelte": "^7.3.1",
-      "@tauri-apps/cli": "^2.12.4",
+      "@sveltejs/kit": "^3.5.3",
+      "@sveltejs/vite-plugin-svelte": "^7.3.3",
+      "@tauri-apps/cli": "^2.13.1",
       "@typescript/native": "npm:typescript@^7.0.2",
       "sirv": "^3.0.2",
-      "svelte": "^5.57.3",
-      "svelte-check": "^4.7.8",
+      "svelte": "^5.61.1",
+      "svelte-check": "^4.8.1",
       "typescript": "~6.0.3",
-      "vite": "^8.3.5"
+      "vite": "^8.4.4"
    },
    "overrides": {
       "cookie": "^2.0.1",
