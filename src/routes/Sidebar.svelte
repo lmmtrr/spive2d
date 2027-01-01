@@ -264,10 +264,7 @@
         handleSkinChange();
       } else {
         renderer?.updatePropertyItem(appState.propertyCategory, name, index, target.checked);
-        const item = propertyItems.find((i) => i.index === index);
-        if (item) {
-          item.checked = target.checked;
-        }
+        propertyItems = renderer?.getPropertyItems(appState.propertyCategory) ?? [];
       }
       if (appState.animation.paused) {
         renderer?.render();

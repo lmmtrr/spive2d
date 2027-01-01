@@ -180,8 +180,13 @@ function patchSpineJson(text, edits) {
   patchNamed(data.transform, edits.transform);
   patchNamed(data.path, edits.path);
   const slots = Array.isArray(data.slots) ? data.slots : null;
+  const findSlot = ({ slotName, slotIndex }) => slots && ((slotName && slots.find(s => s && s.name === slotName)) || slots[slotIndex]);
+  for (const chosen of edits.chosenAttachments || []) {
+    const slot = findSlot(chosen);
+    if (slot) slot.attachment = chosen.name;
+  }
   for (const hidden of edits.hiddenAttachments || []) {
-    const slot = slots && ((hidden.slotName && slots.find(s => s && s.name === hidden.slotName)) || slots[hidden.slotIndex]);
+    const slot = findSlot(hidden);
     if (slot && slot.attachment === hidden.name) delete slot.attachment;
   }
   return JSON.stringify(data);
@@ -190,6 +195,7 @@ function patchSpineJson(text, edits) {
 function hasSpineEdits(edits) {
   return (edits.skeletons || []).some(skeleton =>
     (skeleton.hiddenAttachments || []).length > 0 ||
+    (skeleton.chosenAttachments || []).length > 0 ||
     ['bones', 'ik', 'transform', 'path'].some(kind => Object.keys(skeleton[kind] || {}).length > 0)
   );
 }

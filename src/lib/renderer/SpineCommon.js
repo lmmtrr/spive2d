@@ -612,6 +612,92 @@ export function setTargetProperty(target, prop, value) {
   target[prop] = value;
 }
 
+function getAttachmentTimelines(animation, slotIndex) {
+  return animation.timelines.filter(timeline => timeline.slotIndex === slotIndex && timeline.attachmentNames);
+}
+
+const scriptedSlots = new WeakMap();
+
+const splitName = (name) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+function getScriptedSlots(skeletonData) {
+  const cached = scriptedSlots.get(skeletonData);
+  if (cached) return cached;
+  const keyed = new Set();
+  const words = new Set();
+  for (const { timelines } of skeletonData.animations) {
+    for (const { slotIndex, attachmentNames } of timelines) {
+      if (!attachmentNames) continue;
+      keyed.add(slotIndex);
+      for (const name of attachmentNames) {
+        if (name) splitName(name).forEach(word => words.add(word));
+      }
+    }
+  }
+  const slots = words.size === 0 ? [] : skeletonData.slots.flatMap((slot, index) => {
+    return getTargetProperty(slot, 'attachmentName') || keyed.has(index) ? [] : [index];
+  });
+  const result = { slots, words, keyed };
+  scriptedSlots.set(skeletonData, result);
+  return result;
+}
+
+const getAttachmentRegion = ({ region, sequence }) => region ?? sequence?.regions?.[0];
+
+function getSlotCandidates(skeleton, slotIndex) {
+  const attachments = [skeleton.data.defaultSkin, skeleton.skin].flatMap(skin => Object.values(skin?.attachments?.[slotIndex] ?? {}));
+  return [...new Set(attachments)].filter(attachment => attachment?.name && getAttachmentRegion(attachment));
+}
+
+function getAttachmentArea(attachment) {
+  const region = getAttachmentRegion(attachment);
+  return (attachment.width * attachment.height) || (region.width * region.height) || 0;
+}
+
+export function showScriptedAttachments(skeleton) {
+  const { slots, words, keyed } = getScriptedSlots(skeleton.data);
+  const names = new Map();
+  let shown = null;
+  for (const index of slots) {
+    const candidates = getSlotCandidates(skeleton, index).map(attachment => ({ attachment, words: splitName(attachment.name) }));
+    if (candidates.length < 2) continue;
+    shown ??= skeleton.slots.flatMap((slot, i) => {
+      const name = slots.includes(i) ? null : getSlotAttachment(slot)?.name;
+      return name ? [{ words: splitName(name).filter(word => words.has(word)), weight: keyed.has(i) ? skeleton.slots.length : 1 }] : [];
+    });
+    let best = null;
+    for (const { attachment, words: own } of candidates) {
+      const distinct = own.filter(word => !candidates.every(other => other.words.includes(word)));
+      const score = shown.reduce((sum, other) => other.words.some(word => distinct.includes(word)) ? sum + other.weight : sum, 0);
+      const area = getAttachmentArea(attachment);
+      if (score > 0 && (!best || score > best.score || (score === best.score && area > best.area))) best = { attachment, score, area };
+    }
+    setSlotAttachment(skeleton.slots[index], best?.attachment ?? null);
+    if (best) names.set(index, best.attachment.name);
+  }
+  return names;
+}
+
+export function getUsedAttachmentNames(skeleton, animations, scripted, slotIndex) {
+  const names = new Set();
+  const add = (name) => {
+    if (!name) return;
+    names.add(name);
+    const attachment = skeleton.getAttachment(slotIndex, name);
+    if (attachment) names.add(attachment.name);
+  };
+  const timelines = animations.flatMap(animation => getAttachmentTimelines(animation, slotIndex));
+  if (!timelines.some(timeline => timeline.frames[0] === 0)) add(getTargetProperty(skeleton.data.slots[slotIndex], 'attachmentName'));
+  timelines.forEach(timeline => timeline.attachmentNames.forEach(add));
+  add(scripted?.get(slotIndex));
+  return names;
+}
+
+export function resetSlotAttachment(skeleton, slotIndex) {
+  const name = getTargetProperty(skeleton.data.slots[slotIndex], 'attachmentName');
+  setSlotAttachment(skeleton.slots[slotIndex], name ? skeleton.getAttachment(slotIndex, name) : null);
+}
+
 export function initializeSkeleton(spine, atlas, skeletonDataOrText, isFileJson) {
   const atlasLoader = new spine.AtlasAttachmentLoader(atlas);
   const originalNewRegionAttachment = atlasLoader.newRegionAttachment;

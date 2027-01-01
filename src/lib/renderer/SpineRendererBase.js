@@ -4,6 +4,9 @@ import {
   setupSpineAssetManager,
   initializeSkeleton,
   setToSetupPose,
+  showScriptedAttachments,
+  getUsedAttachmentNames,
+  resetSlotAttachment,
   getDrawOrder,
   getSlotAttachment,
   setSlotAttachment,
@@ -97,6 +100,8 @@ export class SpineRendererBase extends BaseRenderer {
   _speed = 1.0;
   _attachmentsCache = {};
   _suppressedAttachments = {};
+  _chosenAttachments = {};
+  _scriptedAttachments = {};
   _activeSkins = null;
   _isFileJson = false;
   _maskShader = null;
@@ -302,6 +307,8 @@ export class SpineRendererBase extends BaseRenderer {
     this._skeletons = {};
     this._animationStates = [];
     this._attachmentsCache = {};
+    this._chosenAttachments = {};
+    this._scriptedAttachments = {};
     this._evidenceCache = new Map();
     this._skelProfiles = new Map();
     this._activeSkins = null;
@@ -1389,7 +1396,7 @@ export class SpineRendererBase extends BaseRenderer {
       const { skeleton, state } = entry;
       const advance = delta > 0 && !this._paused;
       if (advance) state.update(delta * this._speed);
-      state.apply(skeleton);
+      this._applyPose(key);
       this._applyParameterOverrides(key);
       if (advance) skeleton.update?.(delta * this._speed);
       skeleton.updateWorldTransform(2);
@@ -1449,6 +1456,24 @@ export class SpineRendererBase extends BaseRenderer {
       const la = getLayer(a), lb = getLayer(b);
       return la !== lb ? la - lb : parseInt(a) - parseInt(b);
     });
+  }
+
+  _applyPose(key) {
+    const { skeleton, state } = this._skeletons[key];
+    const chosen = Object.values(this._chosenAttachments).filter(entry => entry[2] === key);
+    for (const [slotIndex] of chosen) resetSlotAttachment(skeleton, slotIndex);
+    state.apply(skeleton);
+    this._scriptedAttachments[key] = showScriptedAttachments(skeleton);
+    for (const [slotIndex, name] of chosen) {
+      const attachment = skeleton.getAttachment(slotIndex, name);
+      if (attachment) setSlotAttachment(skeleton.slots[slotIndex], attachment);
+    }
+  }
+
+  _getUsedNames(key, slotIndex) {
+    const { skeleton, state } = this._skeletons[key];
+    const animations = state.tracks.filter(Boolean).map(entry => entry.animation);
+    return getUsedAttachmentNames(skeleton, animations, this._scriptedAttachments[key], slotIndex);
   }
 
   _syncHiddenAttachments(skeleton, id, record = false) {
@@ -1727,6 +1752,8 @@ export class SpineRendererBase extends BaseRenderer {
     this._atlasTexts = new Map();
     this._attachmentsCache = {};
     this._suppressedAttachments = {};
+    this._chosenAttachments = {};
+    this._scriptedAttachments = {};
     this._activeSkins = null;
     this._skeletons = {};
     this._animationStates = [];
@@ -1937,8 +1964,13 @@ export class SpineRendererBase extends BaseRenderer {
           });
         }
       }
+      this._applyPose(key);
+      this._syncHiddenAttachments(skeleton, key, true);
+      const usedNames = skeleton.slots.map((_, slotIndex) => this._getUsedNames(key, slotIndex));
       attachmentMap.forEach((slotIndex, keyAndIdx) => {
         const [name] = keyAndIdx.split('##');
+        const chosen = this._chosenAttachments[`${skelId}##${slotIndex}`];
+        const isUsed = chosen ? chosen[1] === name : usedNames[slotIndex].has(name);
         const compositeKey = `${skelId}##${name}##${slotIndex}`;
         const mergedIndex = (parseInt(skelId) * 1000000) + slotIndex;
         const displayName = (Object.keys(this._skeletons).length > 1 ? `[${skelName}] ${name}` : name).replace(/\[.*?\]\s*/g, '');
@@ -1947,7 +1979,7 @@ export class SpineRendererBase extends BaseRenderer {
           displayName: displayName,
           index: mergedIndex,
           type: 'checkbox',
-          checked: !this._attachmentsCache[compositeKey],
+          checked: isUsed && !this._attachmentsCache[compositeKey],
         });
       });
     }
@@ -2172,7 +2204,10 @@ export class SpineRendererBase extends BaseRenderer {
           name
         });
       }
-      skeletons.push({ key, fileName: entry.name, ...buckets, hiddenAttachments });
+      const chosenAttachments = Object.values(this._chosenAttachments)
+        .filter(chosen => chosen[2] === key)
+        .map(([slotIndex, name]) => ({ slotIndex, slotName: skeleton.slots[slotIndex]?.data?.name ?? null, name }));
+      skeletons.push({ key, fileName: entry.name, ...buckets, hiddenAttachments, chosenAttachments });
     }
     return {
       type: 'spine',
@@ -2308,6 +2343,7 @@ export class SpineRendererBase extends BaseRenderer {
       }
     } else if (category === 'attachments') {
       this._attachmentsCache = {};
+      this._chosenAttachments = {};
       for (const key in this._skeletons) {
         const { skeleton, state } = this._skeletons[key];
         setToSetupPose(skeleton);
@@ -2353,12 +2389,13 @@ export class SpineRendererBase extends BaseRenderer {
     const skelEntry = this._skeletons[skeletonId];
     if (!skelEntry) return;
     if (checked) {
-      if (this._attachmentsCache[compositeKey]) {
-        delete this._attachmentsCache[compositeKey];
-        const skeleton = skelEntry.skeleton;
-        setToSetupPose(skeleton);
-        if (skelEntry.state) skelEntry.state.apply(skeleton);
-      }
+      const skeleton = skelEntry.skeleton;
+      const slotKey = `${skeletonId}##${slotIndex}`;
+      delete this._attachmentsCache[compositeKey];
+      if (this._getUsedNames(skeletonId, slotIndex).has(name)) delete this._chosenAttachments[slotKey];
+      else if (skeleton.getAttachment(slotIndex, name)) this._chosenAttachments[slotKey] = [slotIndex, name, skeletonId];
+      setToSetupPose(skeleton);
+      this._applyPose(skeletonId);
     } else {
       this._attachmentsCache[compositeKey] = [slotIndex, name, skeletonId];
       const skeleton = skelEntry.skeleton;
@@ -2408,6 +2445,7 @@ export class SpineRendererBase extends BaseRenderer {
     const state = super.getSyncState();
     state.activeSkins = this._activeSkins ? Array.from(this._activeSkins) : null;
     state.attachmentsCache = this._attachmentsCache;
+    state.chosenAttachments = this._chosenAttachments;
     state.skeletonBounds = {};
     for (const key in this._skeletons) {
       const entry = this._skeletons[key];
@@ -2429,6 +2467,7 @@ export class SpineRendererBase extends BaseRenderer {
     if (state.activeSkins) {
       this.applySkins(state.activeSkins);
     }
+    if (state.chosenAttachments) this._chosenAttachments = state.chosenAttachments;
     if (state.attachmentsCache) {
       this._attachmentsCache = state.attachmentsCache;
       this._syncAllHiddenAttachments();
