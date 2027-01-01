@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.66] - 2027-01-01
+
+### Fixed
+
+- Show script-driven Spine attachments and make attachment toggles work
+
 ## [0.1.65] - 2026-11-17
 
 ### Fixed
