@@ -1,5 +1,8 @@
 # Spive2D
 
+> [!IMPORTANT]
+> This repository is archived and no longer maintained. Please use its successor, [unspiv](https://github.com/lmmtrr/unspiv).
+
 English | [日本語](README.ja.md) | [한국어](README.ko.md) | [中文](README.zh-cn.md)
 
 https://github.com/user-attachments/assets/202c20b2-de3a-4e9c-9d11-a058b256510b

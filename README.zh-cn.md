@@ -1,5 +1,8 @@
 # Spive2D
 
+> [!IMPORTANT]
+> 本仓库已归档，不再更新。请使用后续项目 [unspiv](https://github.com/lmmtrr/unspiv)。
+
 [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | 中文
 
 https://github.com/user-attachments/assets/202c20b2-de3a-4e9c-9d11-a058b256510b
